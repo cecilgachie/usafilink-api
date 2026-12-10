@@ -32,17 +32,19 @@ const registerBody = z.object({
   password,
   fullName: z.string().trim().min(2).max(120),
   phone: z.string().regex(/^\+?[0-9]{9,15}$/, 'Enter a valid phone number'),
+  // Only these two are accepted. 'admin' is rejected, and the database also refuses to create admins here.
+  accountType: z.enum(['customer', 'provider']).default('customer'),
   marketCode: z.string().length(2).toUpperCase().default('KE'),
 })
 
-// Role is never accepted here: the database trigger always creates new accounts as 'customer'.
+// Customers and providers can self-register. Admins can only be created by an existing admin or in the database.
 authRouter.post('/register', async (req, res) => {
   const b = parse(registerBody, req.body)
   const { data, error } = await newAnonClient().auth.signUp({
     email: b.email,
     password: b.password,
     options: {
-      data: { full_name: b.fullName, phone: b.phone, market_code: b.marketCode },
+      data: { full_name: b.fullName, phone: b.phone, market_code: b.marketCode, account_type: b.accountType },
       emailRedirectTo: `${env.WEB_APP_URL}/login`,
     },
   })

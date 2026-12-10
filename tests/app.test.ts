@@ -65,12 +65,20 @@ test('logout and reset-password need a token', async () => {
   assert.equal((await fetch(`${base}/me/market`)).status, 401)
 })
 
-test('register cannot be used to choose a role', async () => {
-  // An extra "role" field is ignored by the schema; the request is rejected here only for the bad phone.
-  const res = await fetch(`${base}/auth/register`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'a@b.co', password: 'longenough1', fullName: 'Ann', phone: 'bad', role: 'admin' }),
-  })
-  assert.equal(res.status, 400)
+test('register accepts customer or provider but never admin', async () => {
+  const attempt = (accountType: string) =>
+    fetch(`${base}/auth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'a@b.co', password: 'longenough1', fullName: 'Ann', phone: 'bad', accountType }),
+    })
+  // phone is deliberately invalid so no request reaches Supabase; we check which field is blamed.
+  for (const bad of ['admin', 'superuser']) {
+    const body = (await (await attempt(bad)).json()) as { error: { details: { field: string }[] } }
+    assert.ok(body.error.details.some((d) => d.field === 'accountType'), `${bad} must be rejected`)
+  }
+  for (const ok of ['customer', 'provider']) {
+    const body = (await (await attempt(ok)).json()) as { error: { details: { field: string }[] } }
+    assert.ok(!body.error.details.some((d) => d.field === 'accountType'), `${ok} must be accepted`)
+  }
 })
