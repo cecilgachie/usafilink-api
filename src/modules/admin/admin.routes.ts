@@ -5,9 +5,15 @@ import { adminClient } from '../../lib/supabase.js'
 import { parse } from '../../lib/parse.js'
 import { audit } from '../../lib/audit.js'
 import { badRequest, notFound } from '../../lib/errors.js'
+import { providerReviewRouter } from './providerReview.routes.js'
+import { categoriesRouter, statsRouter } from './platform.routes.js'
 
 export const adminRouter = Router()
 adminRouter.use(requireAuth, requireRole('admin'))
+
+adminRouter.use('/provider-applications', providerReviewRouter)
+adminRouter.use('/stats', statsRouter)
+adminRouter.use('/service-categories', categoriesRouter)
 
 const uuid = z.string().uuid()
 const idParam = z.object({ id: uuid })
@@ -15,15 +21,19 @@ const idParam = z.object({ id: uuid })
 // ---------- users ----------
 const listUsersQuery = z.object({
   role: z.enum(['customer', 'provider', 'admin']).optional(),
+  q: z.string().trim().max(60).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 })
 
 adminRouter.get('/users', async (req, res) => {
-  const { role, page, pageSize } = parse(listUsersQuery, req.query)
+  const { role, q: search, page, pageSize } = parse(listUsersQuery, req.query)
   const from = (page - 1) * pageSize
   let q = adminClient.from('profiles').select('*', { count: 'exact' }).order('created_at', { ascending: false }).range(from, from + pageSize - 1)
   if (role) q = q.eq('role', role)
+  // Keep only letters, digits, spaces and + - . so the text cannot alter the filter itself.
+  const safe = search?.replace(/[^\p{L}\p{N}\s+\-.]/gu, '').trim()
+  if (safe) q = q.or(`full_name.ilike.%${safe}%,phone.ilike.%${safe}%`)
   const { data, error, count } = await q
   if (error) throw error
   res.json({ data, page, pageSize, total: count ?? 0 })

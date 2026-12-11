@@ -82,3 +82,16 @@ test('register accepts customer or provider but never admin', async () => {
     assert.ok(!body.error.details.some((d) => d.field === 'accountType'), `${ok} must be accepted`)
   }
 })
+
+test('provider and provider-review routes need a token', async () => {
+  for (const [method, path] of [['GET', '/provider/application'], ['PUT', '/provider/profile'], ['POST', '/provider/submit'], ['POST', '/provider/documents'], ['GET', '/admin/provider-applications'], ['POST', '/admin/provider-applications/x/review']]) {
+    const res = await fetch(`${base}${path}`, { method })
+    assert.equal(res.status, 401, `${method} ${path}`)
+  }
+})
+
+test('admin stats, categories and user search need a token', async () => {
+  for (const [method, path] of [['GET', '/admin/stats'], ['GET', '/admin/service-categories'], ['POST', '/admin/service-categories'], ['PATCH', '/admin/service-categories/x'], ['GET', '/admin/users?q=ann']]) {
+    assert.equal((await fetch(`${base}${path}`, { method })).status, 401, `${method} ${path}`)
+  }
+})
