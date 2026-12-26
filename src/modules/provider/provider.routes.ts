@@ -84,6 +84,7 @@ async function loadApplication(req: Request) {
     services: svc.map((s) => ({
       categoryId: s.category_id as string, pricingUnit: s.pricing_unit as string, priceMinor: Number(s.price_minor),
       currencyCode: s.currency_code as string, description: s.description as string, isActive: s.is_active as boolean,
+      workLocation: s.work_location as string, // CHANGED: lets the app tell "at home" and "at her place" rows apart
     })),
     zoneIds: zn.map((z) => z.zone_id as string),
     availability: win.map((w) => ({ weekday: w.weekday as number, startMinute: w.start_minute as number, endMinute: w.end_minute as number })),
@@ -119,6 +120,7 @@ const serviceBody = z.object({
   priceMinor: z.number().int().min(1).max(10_000_000),
   description: z.string().trim().max(300).default(''),
   isActive: z.boolean().default(true),
+  workLocation: z.enum(['at_customer_home', 'at_provider_place']).default('at_customer_home'), // CHANGED
 })
 
 providerRouter.put('/services/:categoryId', async (req, res) => {
@@ -133,10 +135,11 @@ providerRouter.put('/services/:categoryId', async (req, res) => {
 
   must(await db.from('provider_services').upsert(
     {
-      provider_id: userId, category_id: categoryId, pricing_unit: b.pricingUnit, price_minor: b.priceMinor,
+      provider_id: userId, category_id: categoryId, work_location: b.workLocation, // CHANGED
+      pricing_unit: b.pricingUnit, price_minor: b.priceMinor,
       currency_code: market.currency_code, description: b.description, is_active: b.isActive,
     },
-    { onConflict: 'provider_id,category_id' },
+    { onConflict: 'provider_id,category_id,work_location' }, // CHANGED: matches the unique key from migration 0006
   ))
   res.json({ data: await loadApplication(req) })
 })

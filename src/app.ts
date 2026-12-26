@@ -10,6 +10,7 @@ import { healthRouter } from './modules/health/health.routes.js'
 import { authRouter } from './modules/auth/auth.routes.js'
 import { meRouter } from './modules/me/me.routes.js'
 import { catalogueRouter } from './modules/catalogue/catalogue.routes.js'
+import { discoveryRouter } from './modules/discovery/discovery.routes.js'
 import { providerRouter } from './modules/provider/provider.routes.js'
 import { adminRouter } from './modules/admin/admin.routes.js'
 
@@ -29,6 +30,7 @@ export function createApp() {
   api.use('/auth', authRouter)
   api.use('/me', meRouter)
   api.use('/', catalogueRouter)
+  api.use('/', discoveryRouter)
   api.use('/provider', providerRouter)
   api.use('/admin', adminRouter)
   app.use('/api/v1', api)
